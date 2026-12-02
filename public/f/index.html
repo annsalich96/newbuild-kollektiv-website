@@ -76,7 +76,7 @@
       ]
     },
     checkin: {
-      title: 'Herzlich Willkommen, zu unserem NewBuild Kollektiv Treffen' + (ort ? ' bei ' + esc(ort) : '') + '.',
+      title: 'Herzlich Willkommen, zu unserem NewBuild Kollektiv Treffen' + (ort ? ' ' + esc(q.get('bei') || 'bei') + ' ' + esc(ort) : '') + '.',
       sub: 'Schön, dass du da bist. Trag dich bitte kurz ein.',
       btn: 'Ich bin da',
       fields: [
