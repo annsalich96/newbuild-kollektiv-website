@@ -1,0 +1,48 @@
+name: Galerie
+
+# Fotos aus Drive automatisch auf die Eventseite, siehe scripts/galerie-auto.py
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Nur Auswahl zeigen, nichts aendern: Slug des Events'
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: galerie
+
+jobs:
+  galerie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet pillow numpy
+      - name: Galerie fuellen
+        env:
+          GALERIE_URL: ${{ secrets.GALERIE_URL }}
+          GALERIE_KEY: ${{ secrets.GALERIE_KEY }}
+          TEST: ${{ inputs.test }}
+        run: |
+          if [ -n "$TEST" ]; then python scripts/galerie-auto.py --test "$TEST"; else python scripts/galerie-auto.py; fi
+      - name: Pruefen und veroeffentlichen
+        run: |
+          git add -A public/galerie src/content/events.json
+          if git diff --cached --quiet; then echo "Nichts zu tun"; exit 0; fi
+          node scripts/check-cms-schema.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Galerie automatisch aus Drive gefuellt"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      # GitHub schaltet Zeitplaene in Repos ohne Commits nach 60 Tagen ab; das haelt ihn aktiv.
+      - name: Zeitplan aktiv halten
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/galerie.yml/enable"
