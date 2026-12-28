@@ -48,7 +48,7 @@ def main():
         print(f'{name}  {(out_dir / name).stat().st_size // 1024} KB  <- {src.name}')
 
     event['gallery'] = paths
-    events_file.write_text(json.dumps(data, ensure_ascii=False, indent=2), 'utf-8')
+    events_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', 'utf-8')
     print(f'{len(paths)} Bilder fuer {slug} eingetragen')
 
 
