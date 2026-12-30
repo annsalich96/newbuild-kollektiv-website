@@ -19,7 +19,7 @@ concurrency: galerie
 jobs:
   galerie:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: pip install --quiet pillow numpy
@@ -40,9 +40,15 @@ jobs:
           git commit -m "Galerie automatisch aus Drive gefuellt"
           git pull --rebase origin main
           git push origin HEAD:main
+      - name: Wasserzeichen
+        if: ${{ !cancelled() && !inputs.test }}
+        env:
+          GALERIE_URL: ${{ secrets.GALERIE_URL }}
+          GALERIE_KEY: ${{ secrets.GALERIE_KEY }}
+        run: python scripts/galerie-auto.py --wasserzeichen
       # GitHub schaltet Zeitplaene in Repos ohne Commits nach 60 Tagen ab; das haelt ihn aktiv.
       - name: Zeitplan aktiv halten
-        if: github.event_name == 'schedule'
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/galerie.yml/enable"
