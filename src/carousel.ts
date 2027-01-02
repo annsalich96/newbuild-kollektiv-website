@@ -27,6 +27,9 @@
 // - stufenlos: ganze Pixel per scrollLeft, Rest per transform (Safari kennt
 //   nur ganze Pixel beim Scrollen -> ruckelte bei langsamem Tempo)
 // - nur sichtbar, nicht bei "Bewegung reduzieren"
+// - NUR Desktop: mobil (bis 768px) steht die Galerie still und rastet ein,
+//   weiter geht es nur per Wischen oder Pfeil (Ann 2027-01-02)
+const MOBIL = '(max-width: 768px)'
 const AUTOPLAY_PX_PRO_S_1920 = 40
 const AUTOPLAY_NACH_PFEIL_MS = 900
 const AUTOPLAY_NACH_GESTE_MS = 400
@@ -170,7 +173,13 @@ export function initCarousel(marquee: HTMLElement, options: { autoplay?: boolean
   inner.addEventListener('pointerup', endDrag)
   inner.addEventListener('pointercancel', endDrag)
 
+  // Nur bei neuer Breite: auf dem Handy loest schon das Ein-/Ausblenden der
+  // Adressleiste beim Scrollen ein resize aus, die Galerie spraenge dann
+  // jedes Mal zurueck zum ersten Bild.
+  let letzteBreite = window.innerWidth
   window.addEventListener('resize', () => {
+    if (window.innerWidth === letzteBreite) return
+    letzteBreite = window.innerWidth
     if (realCount > 0 && isScrollable()) jumpTo(realCount, false)
   })
 
@@ -184,9 +193,6 @@ export function initCarousel(marquee: HTMLElement, options: { autoplay?: boolean
     let gesteAktiv = false
     let pos = inner.scrollLeft
     let last = 0
-
-    inner.classList.add('is-autoplay')
-    track.style.willChange = 'transform'
 
     const pause = (ms: number) => {
       pauseBis = Math.max(pauseBis, Date.now() + ms)
@@ -227,8 +233,22 @@ export function initCarousel(marquee: HTMLElement, options: { autoplay?: boolean
       } else {
         pos = inner.scrollLeft
       }
-      requestAnimationFrame(frame)
+      frameId = requestAnimationFrame(frame)
     }
-    requestAnimationFrame(frame)
+
+    // Beim Wechsel der Breite (z. B. Tablet drehen) an- bzw. ausschalten.
+    const mobil = window.matchMedia(MOBIL)
+    let frameId = 0
+    const umschalten = () => {
+      cancelAnimationFrame(frameId)
+      last = 0
+      pos = inner.scrollLeft
+      track.style.transform = ''
+      track.style.willChange = mobil.matches ? '' : 'transform'
+      inner.classList.toggle('is-autoplay', !mobil.matches)
+      if (!mobil.matches) frameId = requestAnimationFrame(frame)
+    }
+    mobil.addEventListener('change', umschalten)
+    umschalten()
   }
 }
